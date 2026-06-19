@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Operation Turing - A Caesar Cipher Game</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Courier New', monospace;
+    background: #0d1117;
+    color: #c9d1d9;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  #game { width: 100%; max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 26px; font-weight: 700; color: #58a6ff; margin-bottom: 4px; letter-spacing: 0.05em; }
+  .sub { font-size: 14px; color: #8b949e; margin-bottom: 1.5rem; }
+  .card { background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 1.25rem; margin-bottom: 1rem; }
+  .label { font-size: 12px; color: #8b949e; margin-bottom: 6px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .cipher-text { font-size: 19px; font-weight: 700; color: #e6edf3; letter-spacing: 0.12em; word-break: break-all; line-height: 1.6; }
+  .decoded-text { font-size: 19px; font-weight: 700; color: #3fb950; letter-spacing: 0.08em; word-break: break-all; line-height: 1.6; min-height: 2rem; }
+  .decoded-text.wrong { color: #8b949e; }
+  .controls { display: flex; align-items: center; gap: 12px; margin: 1rem 0; }
+  .controls label { font-size: 13px; color: #8b949e; white-space: nowrap; }
+  .controls input[type=range] { flex: 1; accent-color: #58a6ff; }
+  .shift-val { font-size: 22px; font-weight: 700; min-width: 36px; text-align: center; color: #e6edf3; }
+  .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 1rem; }
+  .stat { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 10px 14px; text-align: center; }
+  .stat .val { font-size: 24px; font-weight: 700; color: #e6edf3; }
+  .stat .lbl { font-size: 11px; color: #8b949e; margin-top: 2px; }
+  button { font-family: 'Courier New', monospace; font-size: 14px; font-weight: 700; padding: 10px 22px; border-radius: 8px; border: 1px solid #30363d; background: #21262d; color: #c9d1d9; cursor: pointer; transition: all 0.15s; }
+  button:hover { background: #30363d; }
+  button.primary { background: #238636; color: #fff; border-color: #2ea043; }
+  button.primary:hover { background: #2ea043; }
+  .hint { font-size: 12px; color: #d29922; margin-top: 8px; font-style: italic; min-height: 16px; }
+  #msg { font-size: 14px; margin-top: 10px; min-height: 20px; font-weight: 700; }
+  #msg.ok { color: #3fb950; }
+  #msg.err { color: #f85149; }
+  .progress { display: flex; gap: 6px; margin-bottom: 1rem; }
+  .prog-dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #30363d; background: #161b22; }
+  .prog-dot.done { background: #3fb950; border-color: #3fb950; }
+  .prog-dot.active { border-color: #58a6ff; }
+  #overlay { display: none; position: absolute; inset: 0; background: rgba(13,17,23,0.97); border-radius: 10px; align-items: center; justify-content: center; flex-direction: column; gap: 16px; text-align: center; padding: 2rem; }
+  #overlay.show { display: flex; }
+  #wrap { position: relative; }
+  .icon { font-size: 48px; }
+  #overlay-title { font-size: 24px; font-weight: 700; color: #e6edf3; }
+  #overlay-sub { font-size: 14px; color: #8b949e; max-width: 340px; line-height: 1.6; }
+  footer { text-align: center; font-size: 12px; color: #484f58; margin-top: 1.5rem; }
+  footer a { color: #58a6ff; }
+</style>
+</head>
+<body>
+
+<div id="game">
+  <h1>&gt; OPERATION TURING_</h1>
+  <p class="sub">Decode the encrypted messages before time runs out. Inspired by Alan Turing and the codebreakers of Bletchley Park.</p>
+  <div class="stats">
+    <div class="stat"><div class="val" id="timer">60</div><div class="lbl">seconds</div></div>
+    <div class="stat"><div class="val" id="score">0</div><div class="lbl">decoded</div></div>
+    <div class="stat"><div class="val" id="round">1/5</div><div class="lbl">round</div></div>
+  </div>
+  <div class="progress" id="progress"></div>
+  <div id="wrap">
+    <div class="card">
+      <div class="label">Intercepted message (caesar cipher)</div>
+      <div class="cipher-text" id="cipher">—</div>
+    </div>
+    <div class="card">
+      <div class="label">Decoded output</div>
+      <div class="decoded-text wrong" id="decoded">—</div>
+      <div class="controls">
+        <label>Shift</label>
+        <input type="range" min="0" max="25" value="0" id="shift" step="1">
+        <span class="shift-val" id="shiftVal">0</span>
+      </div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div style="display:flex; gap:10px; align-items:center;">
+      <button class="primary" onclick="submitAnswer()">Submit decode</button>
+      <button onclick="getHint()">Get hint (-5 pts)</button>
+    </div>
+    <div id="msg"></div>
+
+    <div id="overlay">
+      <div class="icon" id="overlay-icon">🔐</div>
+      <div id="overlay-title">Operation Turing</div>
+      <div id="overlay-sub">WWII, 1942. Enemy messages are flooding in. Decode each Caesar cipher before time runs out. Inspired by Alan Turing — the man who broke Enigma.</div>
+      <button class="primary" id="overlay-btn" onclick="startGame()">Start mission</button>
+    </div>
+  </div>
+
+  <footer>Built for the DEV.to June Solstice Game Jam 2026 — Best Ode to Alan Turing</footer>
+</div>
+
+<script>
+const MESSAGES = [
+  { plain: "THE SUN NEVER SETS ON JUNE", shift: 3 },
+  { plain: "LIGHT AND DARK IN PERFECT BALANCE", shift: 7 },
+  { plain: "ENIGMA FALLS TODAY", shift: 13 },
+  { plain: "PRIDE IS RESISTANCE", shift: 5 },
+  { plain: "COMPUTING CHANGES EVERYTHING", shift: 11 },
+];
+
+let currentRound = 0;
+let score = 0;
+let timeLeft = 60;
+let timerInterval = null;
+let gameActive = false;
+let hintUsed = false;
+
+function caesar(text, shift) {
+  return text.split('').map(c => {
+    if (c >= 'A' && c <= 'Z') {
+      return String.fromCharCode((c.charCodeAt(0) - 65 + shift) % 26 + 65);
+    }
+    return c;
+  }).join('');
+}
+
+function encrypt(text, shift) {
+  return caesar(text, 26 - shift);
+}
+
+function buildProgress() {
+  const p = document.getElementById('progress');
+  p.innerHTML = '';
+  MESSAGES.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'prog-dot' + (i < currentRound ? ' done' : '') + (i === currentRound ? ' active' : '');
+    p.appendChild(d);
+  });
+}
+
+function loadRound() {
+  if (currentRound >= MESSAGES.length) { endGame(true); return; }
+  hintUsed = false;
+  const msg = MESSAGES[currentRound];
+  document.getElementById('cipher').textContent = encrypt(msg.plain, msg.shift);
+  document.getElementById('shift').value = 0;
+  document.getElementById('shiftVal').textContent = '0';
+  document.getElementById('decoded').textContent = '—';
+  document.getElementById('decoded').className = 'decoded-text wrong';
+  document.getElementById('msg').textContent = '';
+  document.getElementById('hint').textContent = '';
+  document.getElementById('round').textContent = (currentRound + 1) + '/' + MESSAGES.length;
+  buildProgress();
+}
+
+function updateDecode() {
+  const shift = parseInt(document.getElementById('shift').value);
+  document.getElementById('shiftVal').textContent = shift;
+  const cipher = document.getElementById('cipher').textContent;
+  const decoded = caesar(cipher, shift);
+  const el = document.getElementById('decoded');
+  el.textContent = decoded;
+  const correct = MESSAGES[currentRound].plain;
+  if (decoded === correct) {
+    el.className = 'decoded-text';
+  } else {
+    el.className = 'decoded-text wrong';
+  }
+}
+
+function submitAnswer() {
+  if (!gameActive) return;
+  const shift = parseInt(document.getElementById('shift').value);
+  const cipher = document.getElementById('cipher').textContent;
+  const decoded = caesar(cipher, shift);
+  const correct = MESSAGES[currentRound].plain;
+  const msgEl = document.getElementById('msg');
+  if (decoded === correct) {
+    const pts = hintUsed ? 10 : 20;
+    score += pts;
+    document.getElementById('score').textContent = score;
+    msgEl.textContent = '+' + pts + ' pts — message decoded!';
+    msgEl.className = 'ok';
+    currentRound++;
+    setTimeout(loadRound, 900);
+  } else {
+    msgEl.textContent = 'Wrong shift. Keep trying.';
+    msgEl.className = 'err';
+  }
+}
+
+function getHint() {
+  if (!gameActive || hintUsed) return;
+  hintUsed = true;
+  const shift = MESSAGES[currentRound].shift;
+  const lo = Math.max(1, shift - 4);
+  const hi = Math.min(25, shift + 4);
+  document.getElementById('hint').textContent = 'Hint: shift is between ' + lo + ' and ' + hi;
+}
+
+function startGame() {
+  currentRound = 0;
+  score = 0;
+  timeLeft = 60;
+  gameActive = true;
+  document.getElementById('score').textContent = 0;
+  document.getElementById('overlay').classList.remove('show');
+  loadRound();
+  clearInterval(timerInterval);
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    document.getElementById('timer').textContent = timeLeft;
+    if (timeLeft <= 0) { clearInterval(timerInterval); endGame(false); }
+  }, 1000);
+}
+
+function endGame(won) {
+  gameActive = false;
+  clearInterval(timerInterval);
+  const ov = document.getElementById('overlay');
+  ov.classList.add('show');
+  document.getElementById('overlay-icon').textContent = won ? '🏆' : '⏱';
+  document.getElementById('overlay-title').textContent = won ? 'Mission complete!' : "Time's up!";
+  document.getElementById('overlay-sub').textContent = 'You decoded ' + currentRound + '/' + MESSAGES.length + ' messages. Score: ' + score + ' pts. "Sometimes it is the people no one can imagine anything of who do the things no one can imagine." — Alan Turing';
+  document.getElementById('overlay-btn').textContent = 'Play again';
+}
+
+document.getElementById('shift').addEventListener('input', updateDecode);
+buildProgress();
+</script>
+
+</body>
+</html>
