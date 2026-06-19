@@ -52,6 +52,36 @@
   #overlay-sub { font-size: 14px; color: #8b949e; max-width: 340px; line-height: 1.6; }
   footer { text-align: center; font-size: 12px; color: #484f58; margin-top: 1.5rem; }
   footer a { color: #58a6ff; }
+
+  /* --- effects --- */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  #game { animation: fadeIn 0.5s ease-out; }
+
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-8px); }
+    40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); }
+    80% { transform: translateX(4px); }
+  }
+  .card.shake { animation: shake 0.35s ease-in-out; }
+
+  @keyframes flashGreen {
+    0% { background: #161b22; box-shadow: 0 0 0 rgba(63,185,80,0); }
+    30% { background: #1c3a26; box-shadow: 0 0 24px rgba(63,185,80,0.45); }
+    100% { background: #161b22; box-shadow: 0 0 0 rgba(63,185,80,0); }
+  }
+  .card.flash { animation: flashGreen 0.7s ease-out; }
+
+  @keyframes popIn {
+    0% { opacity: 0; transform: scale(0.85); }
+    100% { opacity: 1; transform: scale(1); }
+  }
+  #overlay.show { animation: fadeIn 0.35s ease-out; }
+  #overlay.show .icon { animation: popIn 0.4s ease-out; }
 </style>
 </head>
 <body>
@@ -66,11 +96,11 @@
   </div>
   <div class="progress" id="progress"></div>
   <div id="wrap">
-    <div class="card">
+    <div class="card" id="cipherCard">
       <div class="label">Intercepted message (caesar cipher)</div>
       <div class="cipher-text" id="cipher">—</div>
     </div>
-    <div class="card">
+    <div class="card" id="decodedCard">
       <div class="label">Decoded output</div>
       <div class="decoded-text wrong" id="decoded">—</div>
       <div class="controls">
@@ -149,6 +179,10 @@ function loadRound() {
   document.getElementById('hint').textContent = '';
   document.getElementById('round').textContent = (currentRound + 1) + '/' + MESSAGES.length;
   buildProgress();
+  const cipherCard = document.getElementById('cipherCard');
+  cipherCard.style.animation = 'none';
+  void cipherCard.offsetWidth;
+  cipherCard.style.animation = 'fadeIn 0.4s ease-out';
 }
 
 function updateDecode() {
@@ -173,17 +207,25 @@ function submitAnswer() {
   const decoded = caesar(cipher, shift);
   const correct = MESSAGES[currentRound].plain;
   const msgEl = document.getElementById('msg');
+  const decodedCard = document.getElementById('decodedCard');
   if (decoded === correct) {
     const pts = hintUsed ? 10 : 20;
     score += pts;
     document.getElementById('score').textContent = score;
     msgEl.textContent = '+' + pts + ' pts — message decoded!';
     msgEl.className = 'ok';
+    decodedCard.classList.remove('shake');
+    decodedCard.classList.add('flash');
+    setTimeout(() => decodedCard.classList.remove('flash'), 700);
     currentRound++;
     setTimeout(loadRound, 900);
   } else {
     msgEl.textContent = 'Wrong shift. Keep trying.';
     msgEl.className = 'err';
+    decodedCard.classList.remove('shake');
+    void decodedCard.offsetWidth; // restart animation
+    decodedCard.classList.add('shake');
+    setTimeout(() => decodedCard.classList.remove('shake'), 350);
   }
 }
 
@@ -225,6 +267,7 @@ function endGame(won) {
 
 document.getElementById('shift').addEventListener('input', updateDecode);
 buildProgress();
+document.getElementById('overlay').classList.add('show');
 </script>
 
 </body>
